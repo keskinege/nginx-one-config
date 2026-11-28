@@ -13,9 +13,14 @@ are GitHub Actions secrets.
 nginx/nginx.conf           main configuration
 nginx/mime.types           MIME map
 nginx/conf.d/default.conf  example server (listen 8080)
-scripts/apply.py           builds the API payload, analyzes, publishes
 scripts/validate.sh        docker run nginx:1.27-alpine nginx -t
 .github/workflows/nginx-config.yml
+```
+
+Publishing uses **n1ctl** (`github.com/keskinege/n1ctl`), pinned by
+`N1CTL_VERSION` in the workflow; no API logic lives in this repo.
+
+```text
 ```
 
 ## Required secrets
@@ -51,8 +56,8 @@ export N1CTL_CSG_ID=<csg-id>
 export N1CTL_TOKEN_FILE=~/.config/n1ctl/token
 
 ./scripts/validate.sh
-python3 scripts/apply.py --analyze-only
-python3 scripts/apply.py --dry-run
+n1ctl config-sync-groups config-report analyze-replace "$N1CTL_CSG_ID" --dir nginx
+n1ctl config-sync-groups config replace "$N1CTL_CSG_ID" --dir nginx --dry-run
 ```
 
 Every file under `nginx/` is included. The root maps to `/etc/nginx`; each
@@ -60,4 +65,5 @@ subdirectory maps to `/etc/nginx/<relative-path>`, so `nginx/snippets/x.conf` be
 `/etc/nginx/snippets/x.conf`. Publishing is a full replace: files added in git appear,
 files removed from git disappear.
 
+The workflow pins n1ctl by tag (`N1CTL_VERSION`), so bump that env value to upgrade.
 `--dry-run` prints the exact JSON payload; it never prints the token.
