@@ -55,4 +55,9 @@ python3 scripts/apply.py --analyze-only
 python3 scripts/apply.py --dry-run
 ```
 
+Every file under `nginx/` is included. The root maps to `/etc/nginx`; each
+subdirectory maps to `/etc/nginx/<relative-path>`, so `nginx/snippets/x.conf` becomes
+`/etc/nginx/snippets/x.conf`. Publishing is a full replace: files added in git appear,
+files removed from git disappear.
+
 `--dry-run` prints the exact JSON payload; it never prints the token.

@@ -47,22 +47,18 @@ def file_entry(path: Path) -> dict:
 def build_config() -> dict:
     if not (NGINX / "nginx.conf").is_file():
         raise SystemExit("nginx/nginx.conf is missing")
-    configs = [
-        {
-            "name": "/etc/nginx",
-            "files": [
-                file_entry(path) for path in sorted(NGINX.iterdir()) if path.is_file()
-            ],
-        }
-    ]
-    conf_d = NGINX / "conf.d"
-    if conf_d.is_dir():
+
+    configs = []
+    root_files = [path for path in sorted(NGINX.iterdir()) if path.is_file()]
+    configs.append({"name": "/etc/nginx", "files": [file_entry(p) for p in root_files]})
+
+    for directory in sorted(path for path in NGINX.rglob("*") if path.is_dir()):
+        relative = directory.relative_to(NGINX).as_posix()
+        files = [path for path in sorted(directory.iterdir()) if path.is_file()]
         configs.append(
             {
-                "name": "/etc/nginx/conf.d",
-                "files": [
-                    file_entry(path) for path in sorted(conf_d.iterdir()) if path.is_file()
-                ],
+                "name": f"/etc/nginx/{relative}",
+                "files": [file_entry(path) for path in files],
             }
         )
     return {"conf_path": "/etc/nginx/nginx.conf", "configs": configs, "aux": []}
