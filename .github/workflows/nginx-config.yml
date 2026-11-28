@@ -1,0 +1,69 @@
+name: nginx-config
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+    inputs:
+      dry_run:
+        description: "Validate and analyze only, do not publish"
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: nginx-config-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Validate nginx configuration
+        run: ./scripts/validate.sh
+
+  analyze:
+    needs: validate
+    if: >-
+      github.event_name != 'pull_request' ||
+      github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install client
+        run: pip install "httpx>=0.27,<1"
+      - name: Analyze against NGINX One
+        env:
+          N1CTL_TENANT: ${{ secrets.N1CTL_TENANT }}
+          N1CTL_NAMESPACE: ${{ secrets.N1CTL_NAMESPACE }}
+          N1CTL_CSG_ID: ${{ secrets.N1CTL_CSG_ID }}
+          N1CTL_TOKEN: ${{ secrets.N1CTL_TOKEN }}
+        run: python scripts/apply.py --analyze-only
+
+  publish:
+    needs: analyze
+    if: >-
+      (github.event_name == 'push' || github.event_name == 'workflow_dispatch') &&
+      !inputs.dry_run
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install client
+        run: pip install "httpx>=0.27,<1"
+      - name: Publish to NGINX One
+        env:
+          N1CTL_TENANT: ${{ secrets.N1CTL_TENANT }}
+          N1CTL_NAMESPACE: ${{ secrets.N1CTL_NAMESPACE }}
+          N1CTL_CSG_ID: ${{ secrets.N1CTL_CSG_ID }}
+          N1CTL_TOKEN: ${{ secrets.N1CTL_TOKEN }}
+        run: python scripts/apply.py
